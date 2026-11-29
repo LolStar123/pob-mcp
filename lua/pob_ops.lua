@@ -766,6 +766,17 @@ function M.set_main_selection(params)
   return true
 end
 
+-- PoB >= 2.68 forbids new(cls, args): objects are built with new(cls):cls(args).
+-- Older releases still take the args through new(). Support both.
+local function construct(cls, ...)
+  local ok, obj = pcall(new, cls, ...)
+  if ok then return obj end
+  if not tostring(obj):find('Extra argument passed to new', 1, true) then error(obj, 0) end
+  local o = new(cls)
+  return o[cls](o, ...)
+end
+M.construct = construct
+
 function M.add_item_text(params)
   if not build or not build.itemsTab then return nil, 'items not initialized' end
   if type(params) ~= 'table' or type(params.text) ~= 'string' then return nil, 'missing text' end
@@ -775,7 +786,7 @@ function M.add_item_text(params)
     return nil, string.format('item text too long (max %d bytes)', MAX_ITEM_TEXT_LENGTH)
   end
 
-  local ok, item = pcall(new, 'Item', params.text)
+  local ok, item = pcall(construct, 'Item', params.text)
   if not ok then return nil, 'invalid item text: ' .. tostring(item) end
   if not item or not item.baseName then return nil, 'failed to parse item' end
 
@@ -1234,7 +1245,7 @@ function M.create_spec(params)
     end
   end
   local version = (source and source.treeVersion) or (build.spec and build.spec.treeVersion) or latestTreeVersion
-  local newSpec = new('PassiveSpec', build, version)
+  local newSpec = construct('PassiveSpec', build, version)
   if source then
     -- Same copy mechanism TreeTab uses for its spec management popup
     newSpec.jewels = copyTable(source.jewels)
