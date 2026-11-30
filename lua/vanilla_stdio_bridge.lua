@@ -278,6 +278,32 @@ handlers.list_item_sets = op(BuildOps.list_item_sets, 'result')
 handlers.select_item_set = op(BuildOps.select_item_set, 'result')
 handlers.set_socket_group_enabled = op(BuildOps.set_socket_group_enabled, 'result')
 
+-- Zorath (Reclaimed Malevolence) helpers. path_only drops the ascendancy-notable
+-- replacement so a seed can be scored on its path mods alone.
+local zorathOrigLUT
+handlers.zorath_path_only = function(params)
+  zorathOrigLUT = zorathOrigLUT or data.readAbyssJewelLUT
+  if params.enable then
+    data.readAbyssJewelLUT = function(seed, socketId, jewelType, path, asc)
+      if jewelType == 11 then asc = '__none__' end
+      return zorathOrigLUT(seed, socketId, jewelType, path, asc)
+    end
+  else
+    data.readAbyssJewelLUT = zorathOrigLUT
+  end
+  return { ok = true, enabled = params.enable and true or false }
+end
+handlers.zorath_asc_targets = function(params)
+  local lut = zorathOrigLUT or data.readAbyssJewelLUT
+  local out = {}
+  for _, seed in ipairs(params.seeds or {}) do
+    local ids = {}
+    for nodeId in pairs(lut(seed, 0, 11, {}, params.ascendancy)) do table.insert(ids, nodeId) end
+    out[tostring(seed)] = ids
+  end
+  return { ok = true, targets = out }
+end
+
 handlers.evaluate_anoint_candidates = evaluate_anoint_candidates
 handlers.generate_weighted_trade_query = generate_weighted_trade_query
 
